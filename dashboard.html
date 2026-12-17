@@ -1,0 +1,986 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Airlock — Pre-Deployment Safety Gate for Trading Bots</title>
+<style>
+:root{
+  --bg:#F6F5F1;
+  --surface:#FFFFFF;
+  --surface-alt:#FAF9F6;
+  --ink:#131722;
+  --muted:#5A6270;
+  --faint:#858D9A;
+  --border:#E2DFD7;
+  --border-strong:#CBC6BB;
+  --brand:#B33614;
+  --brand-soft:#FDF3F0;
+  --ok:#1F6E43;
+  --ok-soft:#EFF8F2;
+  --warn:#B45309;
+  --warn-soft:#FEF7EC;
+  --danger:#B91C1C;
+  --danger-soft:#FEF2F2;
+  --shadow:0 1px 3px rgba(19,23,34,.05),0 6px 18px rgba(19,23,34,.03);
+  --radius:8px;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --serif:Georgia,"Times New Roman",serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font:14.5px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+
+/* Top sticky bar */
+.topbar{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--border)}
+.topbar-in{max-width:1200px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;
+  justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}
+.logo-mark{width:34px;height:34px;border-radius:7px;background:var(--ink);color:#fff;
+  display:grid;place-items:center;font:700 18px/1 var(--serif);letter-spacing:-.02em}
+.brand-title{font:700 18px/1.1 var(--sans);letter-spacing:-.01em}
+.brand-sub{font-size:12px;color:var(--muted)}
+.ticker-box{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.price-pill{display:flex;align-items:baseline;gap:6px;background:var(--surface-alt);
+  border:1px solid var(--border);border-radius:6px;padding:6px 12px}
+.price-val{font:700 18px/1 var(--sans);font-variant-numeric:tabular-nums}
+.price-sym{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.06em}
+.spark{width:130px;height:28px;display:block}
+.chiprow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{font-size:11px;font-weight:600;padding:4px 9px;border-radius:999px;border:1px solid var(--border);
+  background:var(--surface);color:var(--muted);white-space:nowrap}
+.chip.live{border-color:#B7E1C7;background:var(--ok-soft);color:var(--ok)}
+.chip.warn{border-color:#F5C2B4;background:var(--brand-soft);color:var(--brand)}
+
+/* Stepper nav */
+.stepnav{background:var(--surface);border-bottom:1px solid var(--border)}
+.stepnav-in{max-width:1200px;margin:0 auto;padding:0 24px;display:flex;align-items:center;
+  justify-content:space-between;gap:12px;overflow-x:auto}
+.tabs{display:flex;gap:4px}
+.tabs a{display:flex;align-items:center;gap:7px;padding:11px 13px;font-size:12.5px;font-weight:600;
+  color:var(--muted);text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap;transition:.15s}
+.tabs a:hover{color:var(--ink)}
+.tabs a.on{color:var(--brand);border-bottom-color:var(--brand)}
+.tabs .num{width:19px;height:19px;border-radius:50%;background:var(--bg);color:var(--muted);
+  font-size:11px;display:grid;place-items:center;font-weight:700}
+.tabs a.on .num{background:var(--brand);color:#fff}
+.tabs a.done .num{background:var(--ok-soft);color:var(--ok)}
+
+/* Main container */
+.wrap{max-width:1200px;margin:0 auto;padding:24px 24px 80px}
+
+/* Hero strip */
+.hero{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:20px 24px;box-shadow:var(--shadow);display:flex;justify-content:space-between;
+  align-items:center;gap:20px;flex-wrap:wrap}
+.hero-kicker{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--brand)}
+.hero h1{font:700 24px/1.2 var(--sans);letter-spacing:-.02em;margin:4px 0}
+.hero p{color:var(--muted);font-size:14px;max-width:720px}
+.hero-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+/* Sections */
+section{margin-top:28px;scroll-margin-top:116px}
+.sec-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.sec-title{display:flex;align-items:center;gap:10px}
+.sec-badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:5px;background:var(--ink);color:#fff}
+h2{font:700 19px/1.25 var(--sans);letter-spacing:-.01em}
+.sec-desc{color:var(--muted);font-size:13.5px;margin-top:2px}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:20px;box-shadow:var(--shadow)}
+.card-title{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--faint);margin-bottom:10px}
+
+/* Forms & controls */
+label{display:block;font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:5px}
+input,select,textarea{width:100%;padding:9px 11px;border:1px solid var(--border-strong);
+  background:var(--surface-alt);font:14px var(--sans);color:var(--ink);border-radius:6px;transition:.15s}
+textarea{font:12.5px/1.5 var(--mono);min-height:205px;white-space:pre;resize:vertical;background:#FCFCFA}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(179,54,20,.12)}
+.row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.row>div{flex:1;min-width:140px}
+
+button{background:var(--brand);color:#fff;border:1px solid var(--brand);font:600 13.5px var(--sans);
+  padding:9px 16px;cursor:pointer;border-radius:6px;transition:.15s;display:inline-flex;align-items:center;gap:7px}
+button:hover:not(:disabled){filter:brightness(.93)}
+button.secondary{background:var(--ink);border-color:var(--ink)}
+button.ghost{background:var(--surface);color:var(--ink);border-color:var(--border-strong)}
+button.ghost:hover:not(:disabled){background:var(--surface-alt);border-color:var(--ink)}
+button.sm{padding:5px 10px;font-size:12px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btnrow{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+/* Pills & quick chips */
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.pill{border:1px solid var(--border-strong);background:var(--surface-alt);padding:6px 12px;font-size:12.5px;
+  font-weight:600;cursor:pointer;border-radius:6px;color:var(--muted);transition:.15s}
+.pill:hover{border-color:var(--ink);color:var(--ink)}
+.pill.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand)}
+.qchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.qchip{font-size:11.5px;font-weight:600;padding:4px 9px;border:1px solid var(--border);border-radius:999px;
+  background:var(--surface-alt);color:var(--muted);cursor:pointer;transition:.12s}
+.qchip:hover{border-color:var(--brand);color:var(--brand);background:var(--brand-soft)}
+
+/* Verdict & findings */
+.risk-pill{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  padding:4px 10px;border-radius:999px;margin-bottom:8px}
+.risk-high{background:var(--danger-soft);color:var(--danger);border:1px solid #FECACA}
+.risk-med{background:var(--warn-soft);color:var(--warn);border:1px solid #FDE68A}
+.risk-low{background:var(--ok-soft);color:var(--ok);border:1px solid #BBF7D0}
+.verdict{font:700 19px/1.35 var(--sans);color:var(--ink);margin-bottom:12px}
+.finding{border:1px solid var(--border);border-left:3px solid var(--brand);border-radius:6px;
+  padding:9px 12px;margin-top:8px;background:var(--surface-alt)}
+.finding.medium{border-left-color:var(--warn)}
+.finding-head{display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:var(--brand)}
+.finding.medium .finding-head{color:var(--warn)}
+.finding-msg{font-size:13px;color:var(--ink);margin-top:2px}
+.clean-box{border:1px solid #BBF7D0;background:var(--ok-soft);color:var(--ok);border-radius:6px;
+  padding:11px 14px;font-size:13px;font-weight:600}
+
+/* KPIs & Tables */
+.kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
+.kpi{background:var(--surface-alt);border:1px solid var(--border);border-radius:6px;padding:14px}
+.kpi-val{font:700 28px/1.1 var(--sans);font-variant-numeric:tabular-nums}
+.kpi-val.acc{color:var(--brand)}
+.kpi-val.ok{color:var(--ok)}
+.kpi-lbl{font-size:12px;color:var(--muted);margin-top:4px}
+
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:10px}
+td,th{padding:8px 0;border-top:1px solid var(--border);vertical-align:middle}
+td:first-child{color:var(--muted)}
+td:last-child{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* Progress / ratio bars */
+.bar-wrap{margin-top:14px;padding:12px 14px;background:var(--surface-alt);border:1px solid var(--border);border-radius:6px}
+.bar-head{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px}
+.bar-track{height:8px;background:#E6E4DD;border-radius:999px;overflow:hidden}
+.bar-fill{height:100%;border-radius:999px;background:var(--ok);transition:width .35s ease}
+.bar-fill.danger{background:var(--danger)}
+
+/* Callouts & Banners */
+.note{background:var(--surface-alt);border:1px dashed var(--border-strong);border-radius:6px;
+  padding:11px 13px;font-size:12.5px;color:var(--muted);margin-top:14px}
+.note b{color:var(--ink)}
+.void-banner{margin-top:12px;padding:12px 15px;border:1px solid #FECACA;border-left:4px solid var(--danger);
+  background:var(--danger-soft);border-radius:6px;font-size:13px;color:#7F1D1D}
+.cmp-banner{margin-bottom:14px;padding:13px 16px;border:1px solid #BBF7D0;border-left:4px solid var(--ok);
+  background:var(--ok-soft);border-radius:6px;font-size:14px;color:#14532D}
+.cert-meta{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px;padding-top:12px;
+  border-top:1px solid var(--border);font-size:12.5px;color:var(--muted)}
+.cert-meta ul{margin:5px 0 0 18px}
+
+/* Gate decisions */
+.decision{padding:15px 16px;border:1px solid var(--border);border-radius:6px;margin-top:14px;background:var(--surface-alt)}
+.decision.PASSED{border-left:4px solid var(--ok);background:var(--ok-soft)}
+.decision.CLAMPED{border-left:4px solid var(--warn);background:var(--warn-soft)}
+.decision.BLOCKED,.decision.INVALID{border-left:4px solid var(--danger);background:var(--danger-soft)}
+.decision .d{font:700 19px/1.1 var(--sans)}
+.decision .why{color:var(--ink);font-size:13px;margin-top:6px}
+
+/* Audit timeline */
+.audit-box{border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--surface)}
+.audit-scroll{max-height:300px;overflow:auto}
+.audit-tbl{margin-top:0}
+.audit-tbl th{background:var(--surface-alt);font-size:11px;text-transform:uppercase;letter-spacing:.06em;
+  color:var(--faint);padding:8px 12px;text-align:left;border-top:0}
+.audit-tbl td{padding:7px 12px;font-size:12.5px;text-align:left;font-weight:400}
+.audit-tbl td:last-child{text-align:left;font-weight:400}
+.ev-badge{display:inline-block;font:700 10.5px/1 var(--mono);padding:3px 7px;border-radius:4px;
+  background:#EEF0F4;color:var(--ink)}
+.ev-badge.clamp,.ev-badge.gate\:clamped{background:var(--warn-soft);color:var(--warn)}
+.ev-badge.breaker_trip,.ev-badge.gate\:blocked,.ev-badge.order\:blocked{background:var(--danger-soft);color:var(--danger)}
+.ev-badge.fill,.ev-badge.certify,.ev-badge.gate\:passed,.ev-badge.order\:sent{background:var(--ok-soft);color:var(--ok)}
+#auditRaw{font:12px/1.6 var(--mono);padding:14px;max-height:300px;overflow:auto;white-space:pre-wrap;display:none}
+
+.small{font-size:12px;color:var(--muted)}
+.ok{color:var(--ok);font-weight:600}
+.err{color:var(--danger);font-weight:600}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid var(--border-strong);border-top-color:var(--brand);
+  border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;
+  padding:11px 18px;font-size:13px;border-radius:6px;opacity:0;pointer-events:none;transition:.25s;z-index:60;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+#toast.show{opacity:1}
+footer{margin-top:42px;border-top:1px solid var(--border);padding-top:16px;font-size:12.5px;color:var(--faint)}
+footer code{font-family:var(--mono);background:var(--surface);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+
+@media(max-width:920px){
+  .grid2,.grid3,.kpi-grid,.cert-meta{grid-template-columns:1fr}
+  .topbar-in,.wrap{padding-left:16px;padding-right:16px}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <div class="logo-mark">A</div>
+      <div>
+        <div class="brand-title">Airlock</div>
+        <div class="brand-sub">Delta Exchange &times; Techfest IIT Bombay &middot; Pre-Trade Safety Gate</div>
+      </div>
+    </div>
+    <div class="ticker-box">
+      <div class="price-pill">
+        <span class="price-val" id="px">&mdash;</span>
+        <span class="price-sym" id="pxsym">BTCUSD</span>
+      </div>
+      <svg class="spark" id="spark" viewBox="0 0 130 28" preserveAspectRatio="none"></svg>
+      <div class="chiprow">
+        <span class="chip" id="srcchip">connecting&hellip;</span>
+        <span class="chip" id="calchip">&mdash;</span>
+        <span class="chip" id="sesschip">no API key</span>
+      </div>
+    </div>
+  </div>
+  <nav class="stepnav">
+    <div class="stepnav-in">
+      <div class="tabs" id="navTabs">
+        <a href="#s1" class="on"><span class="num">1</span>Inspect Bot</a>
+        <a href="#s2"><span class="num">2</span>Stress-Test &amp; Certify</a>
+        <a href="#s3"><span class="num">3</span>Order Gate &amp; Delta API</a>
+        <a href="#s4"><span class="num">4</span>2 a.m. Crash Replay</a>
+        <a href="#s5"><span class="num">5</span>Morning Brief</a>
+        <a href="#s6"><span class="num">6</span>Business Value</a>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <div class="hero-kicker">How Airlock Works</div>
+      <h1>Certify the bot before it gets an API key.</h1>
+      <p>API Copilot writes trading bots fast, and Delta APIs execute whatever they send. Airlock sits in between: it inspects the code, replays it against Delta&rsquo;s live 48-hour market data to prove the worst-case loss, and locks the API key to a safe per-order limit.</p>
+    </div>
+    <div class="hero-actions">
+      <button id="bTour">Run full demo (Steps 1&ndash;5)</button>
+      <span class="small" id="tourStatus"></span>
+    </div>
+  </div>
+
+  <!-- 1 INSPECT BOT -->
+  <section id="s1">
+    <div class="sec-head">
+      <div class="sec-title"><span class="sec-badge">STEP 1</span><h2>Inspect the trading bot before issuing a key</h2></div>
+      <span class="small" id="anStatus"></span>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="card-title">Choose a preset or edit the Python code directly</div>
+        <div class="pills" id="presets">
+          <div class="pill on" data-p="buggy_retry">Retry storm (buggy)</div>
+          <div class="pill" data-p="clean_grid">Clean grid (safe)</div>
+          <div class="pill" data-p="leverage_default">100&times; no stop</div>
+        </div>
+        <textarea id="src" spellcheck="false" placeholder="Paste your Python trading script here..."></textarea>
+        <div class="btnrow">
+          <button id="bAnalyze">Analyze code</button>
+          <span class="small">Editing the code automatically tests certificate tampering.</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Blast-radius diagnosis (Static AST Check)</div>
+        <div id="riskBadge"></div>
+        <div class="verdict" id="verdict">Analyzing script&hellip;</div>
+        <div id="findings"></div>
+        <div class="note">
+          <b>What Airlock checks:</b> unbounded retry loops, high leverage without a stop-loss, and opposing orders missing <code>reduce_only=True</code>. Dynamic code (<code>eval</code>/<code>exec</code>) is refused, never guessed.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 CERTIFY -->
+  <section id="s2">
+    <div class="sec-head">
+      <div class="sec-title"><span class="sec-badge">STEP 2</span><h2>Set your loss budget &amp; derive the safe order cap</h2></div>
+      <span class="small" id="certStatus"></span>
+    </div>
+    <div class="card">
+      <div class="row">
+        <div>
+          <label>Max loss budget (INR)</label>
+          <input id="budget" type="number" value="5000" min="100" step="500">
+        </div>
+        <div>
+          <label>Account capital (INR)</label>
+          <input id="capital" type="number" value="100000" min="1000" step="5000">
+        </div>
+        <div>
+          <label>Market calibration data</label>
+          <select id="live">
+            <option value="1">Live Delta 48h candles</option>
+            <option value="0">Offline (deterministic synthetic)</option>
+          </select>
+        </div>
+        <div style="flex:0">
+          <button id="bCertify">Stress-test &amp; Certify</button>
+        </div>
+      </div>
+      <div class="qchips" id="qBudgets">
+        <span class="qchip" data-b="2500">Budget ₹2,500</span>
+        <span class="qchip" data-b="5000">Budget ₹5,000</span>
+        <span class="qchip" data-b="10000">Budget ₹10,000</span>
+        <span class="qchip" data-b="25000">Budget ₹25,000</span>
+      </div>
+
+      <div id="certVoid" class="void-banner" style="display:none"></div>
+
+      <div id="certOut" style="display:none">
+        <div class="kpi-grid">
+          <div class="kpi"><div class="kpi-val acc" id="cCap">&mdash;</div><div class="kpi-lbl">Derived max order cap</div></div>
+          <div class="kpi"><div class="kpi-val" id="cWorst">&mdash;</div><div class="kpi-lbl">Worst replay loss vs budget</div></div>
+          <div class="kpi"><div class="kpi-val" id="cReplays">&mdash;</div><div class="kpi-lbl">Cap &times; scenario replays run</div></div>
+        </div>
+        <div class="bar-wrap">
+          <div class="bar-head"><span>Worst replay loss vs your budget</span><span id="cRatioTxt">&mdash;</span></div>
+          <div class="bar-track"><div class="bar-fill" id="cRatioBar" style="width:0%"></div></div>
+        </div>
+        <table>
+          <tr><td>Market calibration</td><td id="cCal">&mdash;</td></tr>
+          <tr><td>Conservative 5m stress move (3&times; worst candle)</td><td id="cDelta">&mdash;</td></tr>
+          <tr><td>Certificate SHA-256 lock</td><td id="cSha" style="font-family:var(--mono)">&mdash;</td></tr>
+          <tr><td>Compute time</td><td id="cTime">&mdash;</td></tr>
+        </table>
+        <div class="cert-meta" id="certMeta"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 ORDER GATE & DELTA SESSION -->
+  <section id="s3">
+    <div class="sec-head">
+      <div class="sec-title"><span class="sec-badge">STEP 3</span><h2>Pre-trade order gate &amp; live Delta Exchange API</h2></div>
+      <span class="small" id="sendStatus"></span>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="card-title">Test an order against the certified policy</div>
+        <div class="row">
+          <div><label>Order size (INR notional)</label><input id="gNotional" type="number" value="50000" step="1000"></div>
+          <div><label>Side</label><select id="gSide"><option>buy</option><option>sell</option></select></div>
+          <div style="flex:0"><button id="bGate">Check order</button></div>
+        </div>
+        <div class="qchips" id="qNotional">
+          <span class="qchip" data-n="3000">Try ₹3,000 (Pass)</span>
+          <span class="qchip" data-n="50000">Try ₹50,000 (Clamp)</span>
+          <span class="qchip" data-n="200000">Try ₹2,00,000 (Block)</span>
+        </div>
+        <div id="gateOut"></div>
+        <div class="btnrow">
+          <button id="bSend" class="secondary" disabled>Send gated order to Delta (live)</button>
+        </div>
+        <div class="note">
+          <b>Demo safety:</b> Live orders are automatically priced <b>50% away from market</b> so they sit safely on the order book without filling. Airlock passes, resizes, or blocks them <b>before</b> hitting Delta.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Delta Exchange API Session (Memory Only &mdash; Never Saved to Disk)</div>
+        <div class="row">
+          <div>
+            <label>Environment</label>
+            <select id="dBase">
+              <option value="india">delta.exchange (India, prod)</option>
+              <option value="global">api.delta.exchange (Global)</option>
+              <option value="testnet">Testnet</option>
+            </select>
+          </div>
+          <div><label>API key</label><input id="dKey" placeholder="Paste key from AlgoHub" autocomplete="off"></div>
+          <div><label>API secret</label><input id="dSecret" type="password" placeholder="Paste secret" autocomplete="off"></div>
+        </div>
+        <div class="btnrow">
+          <button id="bConnect">Connect session</button>
+          <button id="bDisconnect" class="ghost" style="display:none">Disconnect</button>
+          <button id="bRefreshAcct" class="ghost sm" style="display:none">Refresh balances</button>
+          <span class="small" id="dStatus"></span>
+        </div>
+        <div id="acct"></div>
+        <div id="orders"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 2 AM FAULT -->
+  <section id="s4">
+    <div class="sec-head">
+      <div class="sec-title"><span class="sec-badge">STEP 4</span><h2>2 a.m. socket crash replay &mdash; With vs Without Airlock</h2></div>
+      <span class="small" id="simStatus"></span>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="row">
+        <div style="max-width:380px">
+          <label>Market stress scenario</label>
+          <select id="simScenario"><option value="2">Scenario 3 &mdash; live stress jump (default)</option></select>
+        </div>
+        <div class="btnrow" style="margin-top:0">
+          <button id="bBoth">Run comparison (With vs Without)</button>
+          <button id="bWith" class="ghost">Run WITH Airlock</button>
+          <button id="bWithout" class="ghost">Run WITHOUT Airlock</button>
+        </div>
+      </div>
+    </div>
+    <div id="simCompare"></div>
+    <div class="grid2">
+      <div class="card">
+        <div class="card-title" style="color:var(--ok)">With Airlock &mdash; Key Cap + Breaker Enforced</div>
+        <div class="kpi-val ok" id="wLoss">&mdash;</div>
+        <div class="small">realized loss against budget</div>
+        <div class="bar-wrap" id="wBarWrap" style="display:none">
+          <div class="bar-head"><span>Loss vs budget</span><span id="wBarTxt">&mdash;</span></div>
+          <div class="bar-track"><div class="bar-fill" id="wBar" style="width:0%"></div></div>
+        </div>
+        <table id="wTbl"></table>
+      </div>
+      <div class="card">
+        <div class="card-title" style="color:var(--danger)">Without Airlock &mdash; Unprotected Script</div>
+        <div class="kpi-val acc" id="nLoss">&mdash;</div>
+        <div class="small">realized loss of capital</div>
+        <div class="bar-wrap" id="nBarWrap" style="display:none">
+          <div class="bar-head"><span>Capital lost</span><span id="nBarTxt">&mdash;</span></div>
+          <div class="bar-track"><div class="bar-fill danger" id="nBar" style="width:0%"></div></div>
+        </div>
+        <table id="nTbl"></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 MORNING BRIEF -->
+  <section id="s5">
+    <div class="sec-head">
+      <div class="sec-title"><span class="sec-badge">STEP 5</span><h2>Morning brief &mdash; Every enforcement decision logged</h2></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="small" id="auditCount"></span>
+        <button id="bToggleRaw" class="ghost sm">Show raw JSONL</button>
+        <button id="bClearAudit" class="ghost sm">Clear log</button>
+      </div>
+    </div>
+    <div class="audit-box">
+      <div class="audit-scroll" id="auditTblWrap">
+        <table class="audit-tbl">
+          <thead><tr><th>Clock / Time</th><th>Event</th><th>Details</th></tr></thead>
+          <tbody id="auditBody"><tr><td colspan="3" class="small" style="padding:14px">Run a gate check or crash replay to view the enforcement log.</td></tr></tbody>
+        </table>
+      </div>
+      <div id="auditRaw"></div>
+    </div>
+  </section>
+
+  <!-- 6 BUSINESS VALUE -->
+  <section id="s6">
+    <div class="sec-head">
+      <div class="sec-title"><span class="sec-badge">STEP 6</span><h2>Why Airlock creates value for Delta Exchange</h2></div>
+    </div>
+    <div class="grid3">
+      <div class="card">
+        <div class="kpi-val" id="vFlow">&mdash;</div>
+        <div class="kpi-lbl">safe order size unlocked per certified bot</div>
+        <p class="small" style="margin-top:10px">Cautious traders leave Copilot bots in sandbox mode. Sizing API keys to a proved loss lets them deploy live safely &mdash; turning hesitation into real order flow.</p>
+      </div>
+      <div class="card">
+        <div class="kpi-val" id="vCopilot">&mdash;</div>
+        <div class="kpi-lbl" id="vCopilotLbl">risks caught before live execution</div>
+        <p class="small" style="margin-top:10px">Clean bots certify with zero false positives, while buggy loops and unhedged 100&times; scripts are caught early &mdash; boosting API Copilot trust and retention.</p>
+      </div>
+      <div class="card">
+        <div class="kpi-val ok" id="vSaved">O(1)</div>
+        <div class="kpi-lbl" id="vSavedLbl">hot-path overhead, zero heavy infra</div>
+        <p class="small" style="margin-top:10px">Pre-trade counters run in constant memory and every block/clamp is recorded in JSONL &mdash; fewer blow-up disputes and regulator-ready risk guardrails.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <b>Run locally:</b> <code>pip install -r requirements.txt</code> &rarr;
+    <code>uvicorn airlock.server:app --host 0.0.0.0 --port 8000</code> &middot;
+    <b>Tests:</b> <code>python -m pytest tests/ -q</code> &middot;
+    All replay numbers come directly from the deterministic engine + Delta&rsquo;s live public REST candles.
+  </footer>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const inr = n => "\u20b9" + Math.round(n).toLocaleString("en-IN");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const state = {
+  preset:"buggy_retry", presetEdited:false,
+  cert:null, gate:null, session:false,
+  simWith:null, simWithout:null, rawAudit:false
+};
+
+function toast(msg){
+  const t=$("toast"); t.textContent=msg; t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"), 2600);
+}
+async function api(path, opts){
+  const r = await fetch(path, opts);
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok && !(j && (j.error || j.refused))) throw new Error(j.detail||j.reason||("HTTP "+r.status));
+  return j;
+}
+function spin(el, on, label){
+  el.innerHTML = on ? '<span class="spin"></span> '+(label||"working&hellip;") : (label||"");
+}
+function scriptPayload(extra={}){
+  const body = {preset: state.preset, ...extra};
+  if(state.presetEdited) body.source = $("src").value;
+  return body;
+}
+function markStepDone(idx, done){
+  const links = document.querySelectorAll("#navTabs a");
+  if(links[idx]) links[idx].classList.toggle("done", !!done);
+}
+function resetDownstream(){
+  state.cert = null; state.gate = null; state.simWith = null; state.simWithout = null;
+  $("certOut").style.display = "none";
+  $("certVoid").style.display = "none";
+  $("certStatus").textContent = "";
+  $("gateOut").innerHTML = "";
+  $("simCompare").innerHTML = "";
+  $("wLoss").textContent = "—"; $("wTbl").innerHTML = ""; $("wBarWrap").style.display = "none";
+  $("nLoss").textContent = "—"; $("nTbl").innerHTML = ""; $("nBarWrap").style.display = "none";
+  $("simStatus").textContent = "";
+  $("bSend").disabled = true;
+  [1,2,3].forEach(i=>markStepDone(i,false));
+}
+
+/* ── Header Market Data ── */
+async function pollPrice(){
+  try{
+    const p = await api("/api/price");
+    $("px").textContent = p.price ? p.price.toLocaleString("en-IN",{maximumFractionDigits:1}) : "—";
+    $("pxsym").textContent = p.symbol || "BTCUSD";
+    $("srcchip").textContent = p.source==="delta-live" ? "Live · Delta "+p.symbol : "Offline fallback";
+    $("srcchip").className = "chip " + (p.source==="delta-live" ? "live" : "warn");
+  }catch(e){}
+}
+async function pollCandles(){
+  try{
+    const c = await api("/api/candles?n=96");
+    const v = c.closes || []; if(!v.length) return;
+    const mn=Math.min(...v), mx=Math.max(...v), rg=(mx-mn)||1;
+    const pts = v.map((y,i)=>[i/(v.length-1)*130, 26-(y-mn)/rg*24]);
+    const d = pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
+    $("spark").innerHTML = `<path d="${d}" fill="none" stroke="#B33614" stroke-width="1.6"/>`;
+  }catch(e){}
+}
+async function refreshScenarios(){
+  try{
+    const live = $("live").value==="1" ? 1 : 0;
+    const b = await api("/api/bootstrap?live="+live);
+    const prev = $("simScenario").value;
+    if(b.scenarios && b.scenarios.length){
+      $("simScenario").innerHTML = b.scenarios.map(s=>`<option value="${s.index}">${esc(s.name)}</option>`).join("");
+      $("simScenario").value = [...$("simScenario").options].some(o=>o.value===prev) ? prev : "2";
+    }
+    return b;
+  }catch(e){ return null; }
+}
+async function pollBootstrap(){
+  try{
+    const b = await refreshScenarios();
+    if(!b) return;
+    const m = b.market;
+    $("calchip").textContent = m.source==="delta-live"
+      ? `Worst 5m ×3: ${(+m.delta_worst*100).toFixed(2)}% · ${m.candles} candles`
+      : "Offline calibration";
+    $("sesschip").textContent = b.session.connected ? "API Key Connected" : "No API Key";
+    $("sesschip").className = "chip " + (b.session.connected ? "live" : "");
+    state.session = b.session.connected;
+    $("bSend").disabled = !(state.session && state.gate && state.gate.decision!=="BLOCKED" && state.gate.decision!=="INVALID" && state.gate.allowed>0);
+    if(b.session.connected){
+      $("bConnect").style.display="none"; $("bDisconnect").style.display="";
+      $("bRefreshAcct").style.display="";
+      $("dKey").disabled=true; $("dSecret").disabled=true;
+      if(!$("acct").innerHTML) loadAccount();
+    }
+  }catch(e){}
+}
+
+/* ── Step 1: Inspect Bot ── */
+$("presets").onclick = e=>{
+  const p = e.target.closest(".pill"); if(!p) return;
+  document.querySelectorAll(".pill").forEach(x=>x.classList.remove("on"));
+  p.classList.add("on"); state.preset = p.dataset.p; state.presetEdited=false;
+  resetDownstream();
+  loadPreset(true);
+};
+async function loadPreset(runAnalyze=false){
+  try{
+    const r = await fetch("/api/script?preset="+state.preset);
+    if(r.ok){
+      const j = await r.json();
+      $("src").value = j.source; state.presetEdited = false;
+      if(runAnalyze) await runAnalyzeFn();
+    }
+  }catch(e){}
+}
+let _verifyTimer = null;
+$("src").oninput = ()=>{
+  state.presetEdited = true;
+  if(state.cert){
+    clearTimeout(_verifyTimer);
+    _verifyTimer = setTimeout(async ()=>{
+      try{
+        const v = await api("/api/verify",{method:"POST",headers:{"Content-Type":"application/json"},
+          body: JSON.stringify(scriptPayload({expected_sha256: state.cert.certificate.script_sha256}))});
+        if(!v.valid){
+          $("certVoid").style.display = "block";
+          $("certVoid").innerHTML = `<b>CERTIFICATE VOID:</b> Script edited after certification (<code>${esc((v.current_sha256||"").slice(0,12))}</code> &ne; <code>${esc(state.cert.certificate.script_sha256.slice(0,12))}</code>). Click <b>Stress-test &amp; Certify</b> to issue a new policy.`;
+          $("certStatus").innerHTML = '<span class="err">Voided &mdash; script modified</span>';
+        }else{
+          $("certVoid").style.display = "none";
+          $("certStatus").innerHTML = '<span class="ok">Certified &mdash; hash matches</span>';
+        }
+      }catch(e){}
+    }, 180);
+  }
+};
+async function runAnalyzeFn(){
+  spin($("anStatus"), true, "analyzing AST&hellip;");
+  try{
+    const j = await api("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(scriptPayload())});
+    if(j.refused){
+      $("riskBadge").innerHTML = '<span class="risk-pill risk-high">REFUSED</span>';
+      $("verdict").textContent = j.verdict;
+      $("findings").innerHTML = `<div class="finding"><div class="finding-head"><span>UNANALYSABLE</span></div><div class="finding-msg">${esc(j.reason)}</div></div>`;
+      $("anStatus").innerHTML = '<span class="err">Refused</span>';
+      return false;
+    }
+    const highs = j.findings.filter(f=>f.severity==="high").length;
+    if(!j.findings.length){
+      $("riskBadge").innerHTML = '<span class="risk-pill risk-low">LOW RISK &mdash; CLEAN</span>';
+    }else if(highs){
+      $("riskBadge").innerHTML = `<span class="risk-pill risk-high">CRITICAL RISK &middot; ${j.findings.length} ISSUE${j.findings.length>1?"S":""}</span>`;
+    }else{
+      $("riskBadge").innerHTML = `<span class="risk-pill risk-med">MODERATE RISK &middot; ${j.findings.length} ISSUE${j.findings.length>1?"S":""}</span>`;
+    }
+    $("verdict").textContent = j.verdict;
+    $("findings").innerHTML = j.findings.length
+      ? j.findings.map(f=>`<div class="finding ${esc(f.severity)}"><div class="finding-head"><span>${esc(f.kind)}</span><span>Line ${f.line}</span></div><div class="finding-msg">${esc(f.message)}</div></div>`).join("")
+      : '<div class="clean-box">No dangerous patterns found &mdash; bounded retries and stop-loss are both present.</div>';
+    $("anStatus").innerHTML = '<span class="ok">Analyzed</span> '+esc(j.script);
+    markStepDone(0, true);
+    return true;
+  }catch(e){ $("anStatus").innerHTML='<span class="err">'+esc(e.message)+"</span>"; return false; }
+}
+$("bAnalyze").onclick = runAnalyzeFn;
+
+/* ── Step 2: Certify ── */
+$("qBudgets").onclick = e=>{
+  const c = e.target.closest(".qchip"); if(!c) return;
+  $("budget").value = c.dataset.b;
+  $("bCertify").click();
+};
+$("live").onchange = ()=>refreshScenarios();
+async function runCertifyFn(){
+  spin($("certStatus"), true, "running replay scenarios&hellip;");
+  $("certVoid").style.display = "none";
+  try{
+    const j = await api("/api/certify",{method:"POST",headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(scriptPayload({budget:+$("budget").value, capital:+$("capital").value,
+        live: $("live").value==="1"}))});
+    if(j.refused){
+      $("certStatus").innerHTML='<span class="err">Refused</span> '+esc(j.reason);
+      $("certOut").style.display="none"; return false;
+    }
+    state.cert = j;
+    $("certOut").style.display="block";
+    $("cCap").textContent = inr(j.policy.max_notional);
+    $("cWorst").textContent = inr(j.policy.worst_replay_loss)+" / "+inr(j.budget);
+    $("cReplays").textContent = j.policy.caps_tested+" × "+j.policy.scenarios;
+    const pct = Math.min(100, Math.round((j.policy.worst_replay_loss / Math.max(j.budget,1))*100));
+    $("cRatioTxt").textContent = `${pct}% of budget`;
+    $("cRatioBar").style.width = pct+"%";
+    $("cRatioBar").className = "bar-fill" + (j.policy.worst_replay_loss > j.budget ? " danger" : "");
+    $("cCal").textContent = j.calibration.source==="delta-live"
+      ? `Delta ${j.calibration.symbol} · ${j.calibration.candles}×5m candles · stress jump ${(j.calibration.jump_pct*100).toFixed(2)}%`
+      : "Offline deterministic synthetic path";
+    $("cDelta").textContent = (j.proxy_delta*100).toFixed(2)+"%";
+    $("cSha").textContent = j.certificate.script_sha256.slice(0,24)+"… ("+j.certificate.script_name+")";
+    $("cTime").textContent = j.took_ms+" ms";
+    const assump = (j.certificate.assumptions||[]).map(x=>`<li>${esc(x)}</li>`).join("");
+    const untest = (j.certificate.untested_failure_classes||[]).map(x=>`<li>${esc(x)}</li>`).join("");
+    $("certMeta").innerHTML = `<div><b>Model Assumptions</b><ul>${assump}</ul></div><div><b>Refused / Out-of-Scope</b><ul>${untest}</ul></div>`;
+    const within = j.policy.worst_replay_loss <= j.budget;
+    $("certStatus").innerHTML = within
+      ? '<span class="ok">Certified &mdash; worst replay inside budget</span>'
+      : `<span class="err">Floor reached &mdash; even minimum cap exceeds ₹${Math.round(j.budget)} budget</span>`;
+    if(j.scenarios && j.scenarios.length){
+      const cur = $("simScenario").value;
+      $("simScenario").innerHTML = j.scenarios.map(s=>`<option value="${s.index}">${esc(s.name)}</option>`).join("");
+      $("simScenario").value = [...$("simScenario").options].some(o=>o.value===cur) ? cur : "2";
+    }
+    markStepDone(1, true);
+    refreshValue(); refreshAudit();
+    return true;
+  }catch(e){ $("certStatus").innerHTML='<span class="err">'+esc(e.message)+"</span>"; return false; }
+}
+$("bCertify").onclick = runCertifyFn;
+
+/* ── Step 3: Gate & Delta Session ── */
+$("qNotional").onclick = e=>{
+  const c = e.target.closest(".qchip"); if(!c) return;
+  $("gNotional").value = c.dataset.n;
+  $("bGate").click();
+};
+async function runGateFn(){
+  try{
+    const g = await api("/api/gate",{method:"POST",headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(scriptPayload({notional_inr:+$("gNotional").value,
+        budget:+$("budget").value, capital:+$("capital").value, live: $("live").value==="1"}))});
+    if(g.refused){
+      $("gateOut").innerHTML = `<div class="void-banner"><b>REFUSED</b> &mdash; ${esc(g.reason)}</div>`;
+      $("bSend").disabled = true; return null;
+    }
+    state.gate = g;
+    $("gateOut").innerHTML = `
+      <div class="decision ${esc(g.decision)}">
+        <div class="d">${esc(g.decision)}</div>
+        <div class="why">${esc(g.reason)}</div>
+        <table>
+          <tr><td>Requested order size</td><td>${inr(g.requested)}</td></tr>
+          <tr><td>Allowed through gate</td><td>${inr(g.allowed)}</td></tr>
+          <tr><td>Certified per-order cap</td><td>${inr(g.cap)}</td></tr>
+          <tr><td>Single-order 5m worst-case risk</td><td>${inr(g.single_order_risk)} vs ${inr(g.budget)} budget</td></tr>
+        </table>
+      </div>`;
+    $("bSend").disabled = !(state.session && g.decision!=="BLOCKED" && g.decision!=="INVALID" && g.allowed>0);
+    markStepDone(2, true);
+    refreshAudit();
+    return g;
+  }catch(e){ $("gateOut").innerHTML = `<div class="err">${esc(e.message)}</div>`; return null; }
+}
+$("bGate").onclick = runGateFn;
+
+$("bConnect").onclick = async ()=>{
+  spin($("dStatus"), true, "verifying key with Delta&hellip;");
+  try{
+    const j = await api("/api/delta/session",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({api_key:$("dKey").value, api_secret:$("dSecret").value, base:$("dBase").value})});
+    if(!j.ok){
+      $("dStatus").innerHTML = '<span class="err">'+esc(j.error||"rejected")+"</span>"+
+        (j.detail ? " · "+esc(j.detail) : "") +
+        (j.error==="ip_not_whitelisted_for_api_key"
+          ? " · whitelist your IPv4 in Delta Manage API Keys" : "");
+      return;
+    }
+    state.session = true;
+    $("dStatus").innerHTML = '<span class="ok">Connected &middot; '+esc(j.base)+"</span>";
+    $("bConnect").style.display="none"; $("bDisconnect").style.display=""; $("bRefreshAcct").style.display="";
+    $("dKey").disabled=true; $("dSecret").disabled=true;
+    toast("Delta session connected (in-memory only)");
+    pollBootstrap(); loadAccount(); refreshAudit();
+  }catch(e){ $("dStatus").innerHTML = '<span class="err">'+esc(e.message||e.error||"failed")+"</span>"; }
+};
+$("bDisconnect").onclick = async ()=>{
+  await api("/api/delta/session",{method:"DELETE"});
+  state.session=false; $("acct").innerHTML=""; $("orders").innerHTML="";
+  $("bConnect").style.display=""; $("bDisconnect").style.display="none"; $("bRefreshAcct").style.display="none";
+  $("dKey").disabled=false; $("dSecret").disabled=false; $("dKey").value=""; $("dSecret").value="";
+  $("dStatus").textContent="Disconnected"; $("bSend").disabled=true; pollBootstrap();
+};
+$("bRefreshAcct").onclick = ()=>loadAccount();
+async function loadAccount(){
+  try{
+    const a = await api("/api/delta/account");
+    if(a.error){ $("acct").innerHTML=`<div class="void-banner">${esc(a.error)} ${esc(a.detail||"")}</div>`; return; }
+    const allBals = a.balances || [];
+    const nonZero = allBals.filter(b => Math.abs(+b.balance || 0) > 0);
+    const showBals = (nonZero.length ? nonZero : allBals.slice(0,4));
+    const rowsHtml = showBals.map(b=>
+      `<tr><td>${esc(b.asset_symbol||b.symbol||"")}</td><td>${(+b.balance||0).toFixed(4)} (avail ${(+b.available_balance||0).toFixed(4)})</td></tr>`).join("");
+    $("acct").innerHTML = `<div class="card-title" style="margin-top:14px">Live Account &middot; FX ₹${(+a.fx_rate).toFixed(2)}/USDT &middot; ${(a.positions||[]).length} Open Positions</div>
+      <table>${rowsHtml||'<tr><td>No balances</td><td>—</td></tr>'}</table>`;
+    renderOrders(a.open_orders||[]);
+  }catch(e){}
+}
+function renderOrders(list){
+  if(!list.length){$("orders").innerHTML="";return;}
+  $("orders").innerHTML = `<div class="card-title" style="margin-top:12px">Open Orders on Delta</div><table>`+
+    list.map(o=>`<tr><td>#${esc(o.id)} ${esc(o.side)} ${esc(o.size)} @ ${esc(o.limit_price||"—")}
+      <button class="ghost sm" style="margin-left:8px"
+        onclick="cancelOrder('${esc(o.id)}', ${Number(o.product_id)||0})">Cancel</button></td>
+      <td>${esc(o.state||"open")}</td></tr>`).join("")+"</table>";
+}
+window.cancelOrder = async (id, productId)=>{
+  try{
+    const qs = productId ? `?product_id=${encodeURIComponent(productId)}` : "";
+    await api(`/api/delta/order/${id}/cancel${qs}`,{method:"POST"});
+    toast("Order "+id+" cancelled"); loadAccount(); refreshAudit();
+  }catch(e){ toast("Cancel failed: "+e.message); }
+};
+$("bSend").onclick = async ()=>{
+  spin($("sendStatus"), true, "gating &rarr; sending to Delta&hellip;");
+  try{
+    const j = await api("/api/delta/order",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(scriptPayload({notional_inr:+$("gNotional").value,
+        side:$("gSide").value, budget:+$("budget").value,
+        capital:+$("capital").value, live: $("live").value==="1"}))});
+    if(j.refused){ $("sendStatus").innerHTML = `<span class="err">Refused</span> ${esc(j.reason)}`; return; }
+    if(!j.sent){
+      const extra = j.error==="trading_blocked" ? " (account/key has trading disabled or zero margin)" : "";
+      $("sendStatus").innerHTML = `<span class="err">Not sent:</span> ${esc(j.message||j.error||"")}${extra}`;
+      if(j.gate) $("bGate").click();
+      return;
+    }
+    $("sendStatus").innerHTML = `<span class="ok">Sent to Delta</span> &mdash; ${esc(j.message)}`;
+    toast("Safety limit order placed on Delta"); loadAccount(); refreshAudit(); $("bGate").click();
+  }catch(e){ $("sendStatus").innerHTML = `<span class="err">${esc(e.message||e.error||"failed")}</span>`; }
+};
+
+/* ── Step 4: 2 a.m. Crash Replay ── */
+function rows(d){
+  const t=[
+    ["Realized loss", inr(d.loss)+" ("+d.loss_pct.toFixed(1)+"%)"],
+    ["Ending equity", inr(d.equity)],
+    ["Orders filled", d.orders_filled],
+    ["Orders clamped to cap", d.orders_clamped],
+    ["Venue rejections", d.orders_rejected],
+    ["Circuit breaker", d.breaker_tripped ? ("TRIPPED @ order "+d.trip_order) : "Idle"],
+    ["Est. worst loss counter", inr(d.est_worst_loss)],
+    ["Final outcome", d.liquidated ? "LIQUIDATED" : (d.budget_held===true ? "Budget HELD" : (d.budget_held===false ? "Budget BREACHED" : "Open"))]
+  ];
+  return t.map(([k,v])=>`<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join("");
+}
+function updateCompareBanner(){
+  if(state.simWith && state.simWithout){
+    const saved = Math.max(0, state.simWithout.loss - state.simWith.loss);
+    const liq = state.simWithout.liquidated && !state.simWith.liquidated ? " · Liquidation prevented" : "";
+    const held = state.simWith.budget_held ? " · Budget HELD" : "";
+    $("simCompare").innerHTML = `<div class="cmp-banner"><b>Replay Verdict:</b> Airlock saved <b>${inr(saved)}</b> on the exact same stress path${liq}${held}.</div>`;
+    markStepDone(3, true);
+  }
+}
+async function sim(mode){
+  const btn = mode==="with" ? $("bWith") : $("bWithout"); btn.disabled=true;
+  spin($("simStatus"), true, "replaying "+mode+" Airlock&hellip;");
+  try{
+    const d = await api("/api/simulate",{method:"POST",headers:{"Content-Type":"application/json"},
+      body: JSON.stringify(scriptPayload({mode, budget:+$("budget").value,
+        capital:+$("capital").value, live: $("live").value==="1",
+        scenario: +$("simScenario").value}))});
+    if(d.refused){ $("simStatus").innerHTML=`<span class="err">Refused</span> ${esc(d.reason)}`; return null; }
+    if(mode==="with"){
+      state.simWith = d;
+      $("wLoss").textContent = inr(d.loss)+" ("+d.loss_pct.toFixed(1)+"%)";
+      $("wTbl").innerHTML = rows(d);
+      const pct = Math.min(100, Math.round((d.loss / Math.max(d.budget,1))*100));
+      $("wBarWrap").style.display="block";
+      $("wBarTxt").textContent = `${inr(d.loss)} / ${inr(d.budget)} (${pct}%)`;
+      $("wBar").style.width = pct+"%";
+      $("wBar").className = "bar-fill" + (d.loss > d.budget ? " danger" : "");
+    }else{
+      state.simWithout = d;
+      $("nLoss").textContent = inr(d.loss)+" ("+d.loss_pct.toFixed(1)+"%)";
+      $("nTbl").innerHTML = rows(d);
+      const pct = Math.min(100, Math.round(d.loss_pct));
+      $("nBarWrap").style.display="block";
+      $("nBarTxt").textContent = `${d.loss_pct.toFixed(1)}% of capital`;
+      $("nBar").style.width = pct+"%";
+    }
+    updateCompareBanner();
+    $("simStatus").innerHTML = `<span class="ok">Done</span> &middot; ${esc(d.scenario)} (${esc(d.market_source)})`;
+    refreshAudit(); refreshValue();
+    return d;
+  }catch(e){ $("simStatus").innerHTML=`<span class="err">${esc(e.message)}</span>`; return null; }
+  finally{ btn.disabled=false; }
+}
+$("bWith").onclick = ()=>sim("with");
+$("bWithout").onclick = ()=>sim("without");
+$("bBoth").onclick = async ()=>{
+  $("bBoth").disabled = true;
+  await sim("with");
+  await sim("without");
+  $("bBoth").disabled = false;
+};
+
+/* ── Step 5: Morning Brief & Step 6: Value ── */
+function formatEventDetails(e){
+  if(e.event==="clamp") return `Resized order from ${inr(e.requested)} → <b>${inr(e.allowed)}</b>`;
+  if(e.event==="fill") return `Filled ${inr(e.notional)} (fee ₹${e.fee}, running est. worst ${inr(e.est_worst)})`;
+  if(e.event==="breaker_trip") return `<b>${esc(e.detail)}</b>`;
+  if(e.event==="certify") return `Script <code>${esc(e.script||"")}</code> certified · cap ${inr(e.cap)} for ${inr(e.budget)} budget (${esc(e.source)})`;
+  if(e.event?.startsWith("gate:")) return `Requested ${inr(e.requested)} → Allowed <b>${inr(e.allowed)}</b>`;
+  if(e.event?.startsWith("simulate:")) return `Loss ${inr(e.loss)} · ${e.liquidated?"LIQUIDATED":"survived"} (${esc(e.scenario||"")})`;
+  return esc(JSON.stringify(e));
+}
+async function refreshAudit(){
+  try{
+    const a = await api("/api/audit?n=120");
+    $("auditCount").textContent = a.length ? (a.length + " events") : "0 events";
+    $("auditRaw").textContent = a.length ? a.map(e=>JSON.stringify(e)).join("\n") : "(empty)";
+    $("auditBody").innerHTML = a.length
+      ? a.map(e=>{
+          const clk = e.ts_ms!=null ? `t+${(e.ts_ms/1000).toFixed(2)}s` : (e.ts ? new Date(e.ts*1000).toLocaleTimeString() : "—");
+          return `<tr><td><code>${esc(clk)}</code></td><td><span class="ev-badge ${esc(e.event)}">${esc(e.event)}</span></td><td>${formatEventDetails(e)}</td></tr>`;
+        }).join("")
+      : '<tr><td colspan="3" class="small" style="padding:14px">Run a gate check or crash replay to view the enforcement log.</td></tr>';
+    if(a.length) markStepDone(4, true);
+  }catch(e){}
+}
+$("bToggleRaw").onclick = ()=>{
+  state.rawAudit = !state.rawAudit;
+  $("auditTblWrap").style.display = state.rawAudit ? "none" : "block";
+  $("auditRaw").style.display = state.rawAudit ? "block" : "none";
+  $("bToggleRaw").textContent = state.rawAudit ? "Show readable table" : "Show raw JSONL";
+};
+$("bClearAudit").onclick = async ()=>{
+  await api("/api/audit",{method:"DELETE"});
+  markStepDone(4, false);
+  refreshAudit();
+};
+function refreshValue(){
+  if(state.cert){
+    $("vFlow").textContent = inr(state.cert.policy.max_notional)+" / order";
+    $("vCopilot").textContent = state.cert.findings.length
+      ? state.cert.findings.length+" flaw"+(state.cert.findings.length>1?"s":"")+" caught"
+      : "0 false positives";
+  }
+  if(state.simWith && state.simWithout){
+    const saved = Math.max(0, state.simWithout.loss - state.simWith.loss);
+    $("vSaved").textContent = inr(saved)+" saved";
+    $("vSavedLbl").textContent = "vs "+inr(state.simWithout.loss)+" loss without Airlock (O(1) hot path)";
+    markStepDone(5, true);
+  }
+}
+
+/* ── 1-Click Guided Demo ── */
+$("bTour").onclick = async ()=>{
+  $("bTour").disabled = true;
+  spin($("tourStatus"), true, "running Steps 1–5…");
+  try{
+    await runAnalyzeFn();
+    await runCertifyFn();
+    $("gNotional").value = 50000;
+    await runGateFn();
+    await sim("with");
+    await sim("without");
+    $("tourStatus").innerHTML = '<span class="ok">Full demo ready</span>';
+    toast("Steps 1–6 populated from live replay");
+  }catch(e){ $("tourStatus").innerHTML = '<span class="err">'+esc(e.message)+'</span>'; }
+  $("bTour").disabled = false;
+};
+
+/* ── Boot ── */
+loadPreset(true); pollPrice(); pollCandles(); pollBootstrap(); refreshAudit();
+setInterval(pollPrice, 4000); setInterval(pollCandles, 30000); setInterval(pollBootstrap, 15000);
+document.querySelectorAll("#navTabs a").forEach(a=>a.onclick=()=>{
+  document.querySelectorAll("#navTabs a").forEach(x=>x.classList.remove("on"));
+  a.classList.add("on");
+});
+</script>
+</body>
+</html>
