@@ -20,7 +20,7 @@ that is the point. **Bold** = you speak it.
 pip install -r requirements.txt
 uvicorn airlock.server:app --host 0.0.0.0 --port 8000
 # second terminal — public link judges can open:
-cloudflared tunnel --url http://localhost:8000
+cloudflared tunnel --protocol http2 --url http://localhost:8000
 # -> https://random-words.trycloudflare.com  (paste as the submission link)
 ```
 
