@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: airlock
+    runtime: python
+    region: singapore
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn airlock.server:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health

@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import tempfile
 import threading
 import time
 
@@ -23,7 +24,13 @@ from .runner import run_script
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
-RUNS = os.path.join(ROOT, "runs")
+_default_runs = os.path.join(ROOT, "runs")
+try:
+    os.makedirs(_default_runs, exist_ok=True)
+    RUNS = _default_runs
+except OSError:
+    RUNS = os.path.join(tempfile.gettempdir(), "airlock_runs")
+    os.makedirs(RUNS, exist_ok=True)
 BUDGET_DEFAULT, CAPITAL_DEFAULT = 5_000.0, DEFAULT_CAPITAL
 FX_FALLBACK = 92.0
 
